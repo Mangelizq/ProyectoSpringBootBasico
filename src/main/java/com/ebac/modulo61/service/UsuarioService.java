@@ -17,7 +17,7 @@ public class UsuarioService {
         return usuarioRepository.save(usuario);
     }
 
-    public Optional<Usuario> obtenerUsuarioPorId(Long idUsuario) {
+    public Optional<Usuario> obtenerUsuarioPorId(Integer idUsuario) {
         return usuarioRepository.findById(idUsuario);
     }
 
@@ -29,7 +29,7 @@ public class UsuarioService {
         usuarioRepository.save(usuario);
     }
 
-    public void eliminarUsuario(Long id) {
+    public void eliminarUsuario(Integer id) {
         usuarioRepository.deleteById(id);
     }
 }
