@@ -17,6 +17,8 @@
 		<java.version>17</java.version>
 		<maven.compiler.source>17</maven.compiler.source>
 		<maven.compiler.target>17</maven.compiler.target>
+		<project.build.sourceEncoding>windows-1252</project.build.sourceEncoding>
+		<project.reporting.outputEncoding>windows-1252</project.reporting.outputEncoding>
 	</properties>
 	<dependencies>
 		<dependency>
