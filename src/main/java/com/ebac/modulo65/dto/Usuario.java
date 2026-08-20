@@ -21,6 +21,6 @@ public class Usuario {
     private String nombre;
     private int edad;
     @OneToMany(mappedBy = "usuario", cascade = CascadeType.ALL)
-    @JsonManagedReference  // Parte administrada de la relación
+    @JsonManagedReference
     private List<Telefono> telefonos = new ArrayList<>();
 }

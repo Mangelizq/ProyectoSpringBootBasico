@@ -1,8 +1,12 @@
 package com.ebac.modulo65.controller;
 
 import com.ebac.modulo65.dto.Telefono;
+import com.ebac.modulo65.service.ResourceNotFoundException;
 import com.ebac.modulo65.service.TelefonoService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,68 +22,78 @@ import java.util.Optional;
 
 @RestController
 public class TelefonoController {
+    private static final Logger LOGGER = LoggerFactory.getLogger(TelefonoController.class);
 
     @Autowired
     TelefonoService telefonoService;
 
     @GetMapping("/telefonos")
-    public ResponseWrapper<List<Telefono>> obtenerTelefonos() {
-        // Devuelve un objeto User que se convertirá automáticamente en JSON/XML en la respuesta.
-        List<Telefono> telefonos = telefonoService.obtenerTelefonos();
-        ResponseEntity<List<Telefono>> responseEntity = ResponseEntity.ok(telefonos);
-
-        return new ResponseWrapper<>(true, "Listado de telefonos", responseEntity);
+    public ResponseEntity<ResponseWrapper<List<Telefono>>> obtenerTelefonos() {
+        LOGGER.info("Obteniendo teléfonos");
+        return ResponseEntity.ok(new ResponseWrapper<>(true, "Listado de teléfonos",
+                ResponseEntity.ok(telefonoService.obtenerTelefonos())));
     }
 
     @GetMapping("/telefonos/{id}")
-    public ResponseWrapper<Telefono> obtenerTelefonoPorId(@PathVariable Long id) {
-        // Lógica para obtener el telefono por su ID
-        // Devuelve un objeto User que se convertirá automáticamente en JSON/XML en la respuesta.
-        Optional<Telefono> telefonoOptional = telefonoService.obtenerTelefonoPorId(id);
-        ResponseEntity<Telefono> responseEntity = telefonoOptional.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
-
-        return new ResponseWrapper<>(true, "Informacion del telefono " + id, responseEntity);
+    public ResponseEntity<ResponseWrapper<Telefono>> obtenerTelefonoPorId(@PathVariable int id) {
+        Optional<Telefono> telefono = telefonoService.obtenerTelefonoPorId(id);
+        if (telefono.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ResponseWrapper<>(false,
+                    "Teléfono no encontrado con id " + id, ResponseEntity.notFound().build()));
+        }
+        return ResponseEntity.ok(new ResponseWrapper<>(true, "Información del teléfono " + id,
+                ResponseEntity.ok(telefono.get())));
     }
 
     @PostMapping("/telefonos")
-    public ResponseWrapper<Telefono> crearTelefono(@RequestBody Telefono telefono) {
-        // Lógica para crear un nuevo telefono
-        // Retorna ResponseEntity con el objeto User en el cuerpo y un código de estado 201 (CREATED) en la respuesta.
+    public ResponseEntity<ResponseWrapper<Telefono>> crearTelefono(@RequestBody Telefono telefono) {
         try {
-            Telefono telefonoCreado = telefonoService.crearTelefono(telefono);
-            ResponseEntity<Telefono> responseEntity = ResponseEntity.created(new URI("http://localhost/telefonos")).body(telefonoCreado);
-            return new ResponseWrapper<>(true, "Telefono creado exitosamente", responseEntity);
-        } catch (Exception e) {
-            ResponseEntity<Telefono> responseEntity = ResponseEntity.badRequest().build();
-            return new ResponseWrapper<>(false, e.getMessage(), responseEntity);
+            LOGGER.info("Creando teléfono");
+            Telefono creado = telefonoService.crearTelefono(telefono);
+            ResponseEntity<Telefono> response = ResponseEntity
+                    .created(URI.create("/telefonos/" + creado.getIdTelefono())).body(creado);
+            return ResponseEntity.status(HttpStatus.CREATED).body(
+                    new ResponseWrapper<>(true, "Teléfono creado exitosamente", response));
+        } catch (ResourceNotFoundException e) {
+            LOGGER.warn("No se pudo crear el teléfono: {}", e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                    new ResponseWrapper<>(false, e.getMessage(), ResponseEntity.notFound().build()));
+        } catch (IllegalArgumentException e) {
+            LOGGER.warn("No se pudo crear el teléfono: {}", e.getMessage());
+            return ResponseEntity.badRequest().body(
+                    new ResponseWrapper<>(false, e.getMessage(), ResponseEntity.badRequest().build()));
         }
     }
 
     @PutMapping("/telefonos/{id}")
-    public ResponseWrapper<Telefono> actualizarTelefono(@PathVariable Long id, @RequestBody Telefono telefonoActualizado) {
-        // Lógica para actualizar el telefono con el ID proporcionado
-        // Retorna ResponseEntity con el objeto Telefono actualizado en el cuerpo y un código de estado 200 (OK) en la respuesta.
-        Optional<Telefono> telefonoOptional = telefonoService.obtenerTelefonoPorId(id);
-
-        if (telefonoOptional.isPresent()) {
-            telefonoActualizado.setIdTelefono(telefonoOptional.get().getIdTelefono());
-            telefonoService.actualizarTelefono(telefonoActualizado);
-
-            ResponseEntity<Telefono> responseEntity = ResponseEntity.ok(telefonoActualizado);
-            return new ResponseWrapper<>(true, "Telefono actualizado correctamente", responseEntity);
-        } else {
-            ResponseEntity<Telefono> responseEntity = ResponseEntity.notFound().build();
-            return new ResponseWrapper<>(false, "El telefono indicado no existe", responseEntity);
+    public ResponseEntity<ResponseWrapper<Telefono>> actualizarTelefono(@PathVariable int id,
+                                                                         @RequestBody Telefono telefono) {
+        try {
+            Telefono actualizado = telefonoService.actualizarTelefono(id, telefono);
+            return ResponseEntity.ok(new ResponseWrapper<>(true, "Teléfono actualizado correctamente",
+                    ResponseEntity.ok(actualizado)));
+        } catch (ResourceNotFoundException e) {
+            LOGGER.warn("No se pudo actualizar el teléfono {}: {}", id, e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                    new ResponseWrapper<>(false, e.getMessage(), ResponseEntity.notFound().build()));
+        } catch (IllegalArgumentException e) {
+            LOGGER.warn("Datos inválidos para actualizar el teléfono {}: {}", id, e.getMessage());
+            return ResponseEntity.badRequest().body(
+                    new ResponseWrapper<>(false, e.getMessage(), ResponseEntity.badRequest().build()));
         }
     }
 
     @DeleteMapping("/telefonos/{id}")
-    public ResponseWrapper<Void> eliminarTelefono(@PathVariable Long id) {
-        // Lógica para eliminar el telefono con el ID proporcionado
-        // Retorna ResponseEntity con un código de estado 204 (NO_CONTENT) en la respuesta.
-        telefonoService.eliminarTelefono(id);
-
-        ResponseEntity<Void> responseEntity = ResponseEntity.noContent().build();
-        return new ResponseWrapper<>(true, "Telefono eliminado correctamente", responseEntity);
+    public ResponseEntity<ResponseWrapper<Void>> eliminarTelefono(@PathVariable int id) {
+        try {
+            telefonoService.eliminarTelefono(id);
+            return ResponseEntity.status(HttpStatus.NO_CONTENT).body(
+                    new ResponseWrapper<>(true, "Teléfono eliminado correctamente",
+                            ResponseEntity.noContent().build()));
+        } catch (ResourceNotFoundException e) {
+            LOGGER.warn("No se pudo eliminar el teléfono {}: {}", id, e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                    new ResponseWrapper<>(false, e.getMessage(), ResponseEntity.notFound().build()));
+        }
     }
 }

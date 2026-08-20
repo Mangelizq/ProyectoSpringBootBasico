@@ -1,9 +1,12 @@
 package com.ebac.modulo65.controller;
 
 import com.ebac.modulo65.dto.Usuario;
+import com.ebac.modulo65.service.ResourceNotFoundException;
 import com.ebac.modulo65.service.UsuarioService;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -17,81 +20,79 @@ import java.net.URI;
 import java.util.List;
 import java.util.Optional;
 
-@Slf4j
 @RestController
 public class UsuarioController {
+    private static final Logger LOGGER = LoggerFactory.getLogger(UsuarioController.class);
 
     @Autowired
     UsuarioService usuarioService;
 
     @GetMapping("/usuarios")
-    public ResponseWrapper<List<Usuario>> obtenerUsuarios() {
-        // Devuelve un objeto User que se convertirá automáticamente en JSON/XML en la respuesta.
-        System.out.println("Obteniendo usuarios");
-        log.info("Obteniendo usuarios");
-        List<Usuario> usuarioList = usuarioService.obtenerUsuarios();
-        ResponseEntity<List<Usuario>> responseEntity = ResponseEntity.ok(usuarioList);
-
-        return new ResponseWrapper<>(true, "Listado de usuarios", responseEntity);
+    public ResponseEntity<ResponseWrapper<List<Usuario>>> obtenerUsuarios() {
+        LOGGER.info("Obteniendo usuarios");
+        ResponseWrapper<List<Usuario>> wrapper = new ResponseWrapper<>(true, "Listado de usuarios",
+                ResponseEntity.ok(usuarioService.obtenerUsuarios()));
+        return ResponseEntity.ok(wrapper);
     }
 
     @GetMapping("/usuarios/{id}")
-    public ResponseWrapper<Usuario> obtenerUsuarioPorId(@PathVariable Long id) {
-        // Lógica para obtener el usuario por su ID
-        // Devuelve un objeto User que se convertirá automáticamente en JSON/XML en la respuesta.
-        Optional<Usuario> usuarioOptional = usuarioService.obtenerUsuarioPorId(id);
-
-        if (usuarioOptional.isPresent()) {
-            //success
-        } else {
-            //fail
+    public ResponseEntity<ResponseWrapper<Usuario>> obtenerUsuarioPorId(@PathVariable int id) {
+        LOGGER.info("Obteniendo usuario por id {}", id);
+        Optional<Usuario> usuario = usuarioService.obtenerUsuarioPorId(id);
+        if (usuario.isEmpty()) {
+            LOGGER.warn("Usuario con id {} no encontrado", id);
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(new ResponseWrapper<>(false,
+                    "Usuario no encontrado con id " + id, ResponseEntity.notFound().build()));
         }
-
-        log.info("Obteniendo usuario por id {}", id);
-        ResponseEntity<Usuario> usuarioResponseEntity =
-                usuarioOptional.map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.notFound().build());
-        return new ResponseWrapper<>(true, "Informacion del usuario " + id, usuarioResponseEntity);
+        return ResponseEntity.ok(new ResponseWrapper<>(true, "Información del usuario " + id,
+                ResponseEntity.ok(usuario.get())));
     }
 
     @PostMapping("/usuarios")
-    public ResponseWrapper<Usuario> crearUsuario(@RequestBody Usuario usuario) {
-        // Lógica para crear un nuevo usuario
-        // Retorna ResponseEntity con el objeto User en el cuerpo y un código de estado 201 (CREATED) en la respuesta.
+    public ResponseEntity<ResponseWrapper<Usuario>> crearUsuario(@RequestBody Usuario usuario) {
         try {
-            Usuario usuarioCreado = usuarioService.crearUsuario(usuario);
-            ResponseEntity<Usuario> responseEntity = ResponseEntity.created(new URI("http://localhost/usuarios")).body(usuarioCreado);
-            return new ResponseWrapper<>(true, "Usuario creado exitosamente", responseEntity);
-        } catch (Exception e) {
-            ResponseEntity<Usuario> responseEntity = ResponseEntity.badRequest().build();
-            return new ResponseWrapper<>(false, e.getMessage(), responseEntity);
+            LOGGER.info("Creando usuario");
+            Usuario creado = usuarioService.crearUsuario(usuario);
+            ResponseEntity<Usuario> response = ResponseEntity
+                    .created(URI.create("/usuarios/" + creado.getIdUsuario())).body(creado);
+            return ResponseEntity.status(HttpStatus.CREATED).body(
+                    new ResponseWrapper<>(true, "Usuario creado exitosamente", response));
+        } catch (IllegalArgumentException e) {
+            LOGGER.warn("No se pudo crear el usuario: {}", e.getMessage());
+            return ResponseEntity.badRequest().body(
+                    new ResponseWrapper<>(false, e.getMessage(), ResponseEntity.badRequest().build()));
         }
     }
 
     @PutMapping("/usuarios/{id}")
-    public ResponseWrapper<Usuario> actualizarUsuario(@PathVariable Long id, @RequestBody Usuario usuarioActualizado) {
-        // Lógica para actualizar el usuario con el ID proporcionado
-        // Retorna ResponseEntity con el objeto User actualizado en el cuerpo y un código de estado 200 (OK) en la respuesta.
-        Optional<Usuario> usuarioOptional = usuarioService.obtenerUsuarioPorId(id);
-
-        if (usuarioOptional.isPresent()) {
-            usuarioActualizado.setIdUsuario(usuarioOptional.get().getIdUsuario());
-            usuarioService.actualizarUsuario(usuarioActualizado);
-
-            ResponseEntity<Usuario> responseEntity = ResponseEntity.ok(usuarioActualizado);
-            return new ResponseWrapper<>(true, "Usuario actualizado correctamente", responseEntity);
-        } else {
-            ResponseEntity<Usuario> responseEntity = ResponseEntity.notFound().build();
-            return new ResponseWrapper<>(false, "El usuario indicado no existe", responseEntity);
+    public ResponseEntity<ResponseWrapper<Usuario>> actualizarUsuario(@PathVariable int id,
+            @RequestBody Usuario usuario) {
+        try {
+            Usuario actualizado = usuarioService.actualizarUsuario(id, usuario);
+            return ResponseEntity.ok(new ResponseWrapper<>(true, "Usuario actualizado correctamente",
+                    ResponseEntity.ok(actualizado)));
+        } catch (ResourceNotFoundException e) {
+            LOGGER.warn("No se pudo actualizar el usuario {}: {}", id, e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                    new ResponseWrapper<>(false, e.getMessage(), ResponseEntity.notFound().build()));
+        } catch (IllegalArgumentException e) {
+            LOGGER.warn("Datos inválidos para actualizar el usuario {}: {}", id, e.getMessage());
+            return ResponseEntity.badRequest().body(
+                    new ResponseWrapper<>(false, e.getMessage(), ResponseEntity.badRequest().build()));
         }
     }
 
     @DeleteMapping("/usuarios/{id}")
-    public ResponseWrapper<Void> eliminarUsuario(@PathVariable Long id) {
-        // Lógica para eliminar el usuario con el ID proporcionado
-        // Retorna ResponseEntity con un código de estado 204 (NO_CONTENT) en la respuesta.
-        usuarioService.eliminarUsuario(id);
-
-        ResponseEntity<Void> responseEntity = ResponseEntity.noContent().build();
-        return new ResponseWrapper<>(true, "Usuario eliminado correctamente", responseEntity);
+    public ResponseEntity<ResponseWrapper<Void>> eliminarUsuario(@PathVariable int id) {
+        try {
+            usuarioService.eliminarUsuario(id);
+            return ResponseEntity.status(HttpStatus.NO_CONTENT).body(
+                    new ResponseWrapper<>(true, "Usuario eliminado correctamente",
+                            ResponseEntity.noContent().build()));
+        } catch (ResourceNotFoundException e) {
+            LOGGER.warn("No se pudo eliminar el usuario {}: {}", id, e.getMessage());
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(
+                    new ResponseWrapper<>(false, e.getMessage(), ResponseEntity.notFound().build()));
+        }
     }
 }

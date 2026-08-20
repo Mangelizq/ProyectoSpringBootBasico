@@ -1,12 +1,35 @@
 package com.ebac.modulo65.controller;
 
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.verify;
+import com.ebac.modulo65.dto.Usuario;
+import com.ebac.modulo65.service.ResourceNotFoundException;
+import com.ebac.modulo65.service.UsuarioService;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.ResponseEntity;
 
-//@ExtendWith(MockitoExtension.class)
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.doNothing;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
 class UsuarioControllerTest {
 
-    /*@Mock
+    @Mock
     UsuarioService usuarioService;
 
     @InjectMocks
@@ -14,179 +37,136 @@ class UsuarioControllerTest {
 
     @Test
     void obtenerUsuarios() {
-        int usuarios = 5;
-        List<Usuario> usuariosListExpected = crearUsuarios(usuarios);
+        List<Usuario> esperados = crearUsuarios(5);
+        when(usuarioService.obtenerUsuarios()).thenReturn(esperados);
 
-        // Configuramos el comportamiento del mock
-        when(usuarioService.obtenerUsuarios()).thenReturn(usuariosListExpected);
+        ResponseEntity<ResponseWrapper<List<Usuario>>> resultado = usuarioController.obtenerUsuarios();
 
-        // Ejecutamos el metodo del controlador
-        List<Usuario> usuariosListActual = usuarioController.obtenerUsuarios();
-
-        // Validamos el resultado
-        assertEquals(usuarios, usuariosListActual.size());
-        assertEquals(usuariosListExpected, usuariosListActual);
+        assertEquals(200, resultado.getStatusCode().value());
+        assertTrue(resultado.getBody().isSuccess());
+        assertSame(esperados, resultado.getBody().getResponseEntity().getBody());
     }
 
     @Test
     void obtenerUsuariosCuandoNoExisten() {
-        // Configuramos el comportamiento del mock
         when(usuarioService.obtenerUsuarios()).thenReturn(List.of());
 
-        // Ejecutamos el metodo del controlador
-        List<Usuario> usuarioListActual = usuarioController.obtenerUsuarios();
+        ResponseEntity<ResponseWrapper<List<Usuario>>> resultado = usuarioController.obtenerUsuarios();
 
-        // Validamos el resultado
-        assertTrue(usuarioListActual.isEmpty());
-
+        assertTrue(resultado.getBody().getResponseEntity().getBody().isEmpty());
         verify(usuarioService, times(1)).obtenerUsuarios();
     }
 
     @Test
     void obtenerUsuarioPorId() {
-        long idUsuario = 1;
-        Optional<Usuario> usuarioExpected = Optional.of(crearUsuarios(1).get(0));
+        Usuario esperado = crearUsuarios(1).get(0);
+        when(usuarioService.obtenerUsuarioPorId(1)).thenReturn(Optional.of(esperado));
 
-        // Configuramos el comportamiento del mock
-        when(usuarioService.obtenerUsuarioPorId(idUsuario)).thenReturn(usuarioExpected);
+        ResponseEntity<ResponseWrapper<Usuario>> resultado = usuarioController.obtenerUsuarioPorId(1);
 
-        // Ejecutamos el metodo del controlador
-        ResponseEntity<Usuario> usuarioResponseEntity = usuarioController.obtenerUsuarioPorId(idUsuario);
-        Usuario usuarioActual = usuarioResponseEntity.getBody();
-
-        // Validamos el resultado
-        assertEquals(200, usuarioResponseEntity.getStatusCode().value());
-        assertNotNull(usuarioActual);
-        assertEquals("Nombre1", usuarioActual.getNombre());
+        assertEquals(200, resultado.getStatusCode().value());
+        assertTrue(resultado.getBody().isSuccess());
+        assertSame(esperado, resultado.getBody().getResponseEntity().getBody());
     }
 
     @Test
     void obtenerUsuarioPorIdCuandoNoExiste() {
-        long idUsuario = 1;
+        when(usuarioService.obtenerUsuarioPorId(1)).thenReturn(Optional.empty());
 
-        // Configuramos el comportamiento del mock
-        when(usuarioService.obtenerUsuarioPorId(idUsuario)).thenReturn(Optional.empty());
+        ResponseEntity<ResponseWrapper<Usuario>> resultado = usuarioController.obtenerUsuarioPorId(1);
 
-        // Ejecutamos el metodo del controlador
-        ResponseEntity<Usuario> usuarioResponseEntity = usuarioController.obtenerUsuarioPorId(idUsuario);
-        Usuario usuarioActual = usuarioResponseEntity.getBody();
-
-        // Validamos el resultado
-        assertEquals(404, usuarioResponseEntity.getStatusCode().value());
-        assertTrue(Objects.isNull(usuarioActual));
+        assertEquals(404, resultado.getStatusCode().value());
+        assertFalse(resultado.getBody().isSuccess());
+        assertNull(resultado.getBody().getResponseEntity().getBody());
     }
 
     @Test
-    void crearUsuario() throws Exception {
-        Usuario usuarioExpected = crearUsuarios(1).get(0);
+    void crearUsuario() {
+        Usuario esperado = crearUsuarios(1).get(0);
+        when(usuarioService.crearUsuario(esperado)).thenReturn(esperado);
 
-        // Configuramos el comportamiento del mock
-        when(usuarioService.crearUsuario(usuarioExpected)).thenReturn(usuarioExpected);
+        ResponseEntity<ResponseWrapper<Usuario>> resultado = usuarioController.crearUsuario(esperado);
 
-        // Ejecutamos el metodo del controlador
-        ResponseEntity<Usuario> usuarioResponseEntity = usuarioController.crearUsuario(usuarioExpected);
-        Usuario usuarioActual = usuarioResponseEntity.getBody();
-
-        // Validamos el resultado
-        assertEquals(201, usuarioResponseEntity.getStatusCode().value());
-        assertTrue(Objects.isNull(usuarioActual));
+        assertEquals(201, resultado.getStatusCode().value());
+        assertTrue(resultado.getBody().isSuccess());
+        assertSame(esperado, resultado.getBody().getResponseEntity().getBody());
     }
 
     @Test
     void actualizarUsuario() {
-        int idUsuario = 5;
-        String nombreActualizado = "Beatriz";
-        int edadActualizada = 25;
+        Usuario actualizado = nuevoUsuario("Beatriz", 25);
+        actualizado.setIdUsuario(5);
+        when(usuarioService.actualizarUsuario(5, actualizado)).thenReturn(actualizado);
 
-        Usuario usuarioAntiguo = new Usuario();
-        usuarioAntiguo.setIdUsuario(idUsuario);
-        usuarioAntiguo.setNombre("Julieta");
-        usuarioAntiguo.setEdad(28);
+        ResponseEntity<ResponseWrapper<Usuario>> resultado =
+                usuarioController.actualizarUsuario(5, actualizado);
 
-        Usuario usuarioActualizado = new Usuario();
-        usuarioActualizado.setNombre(nombreActualizado);
-        usuarioActualizado.setEdad(edadActualizada);
-
-        // Configuramos el comportamiento del mock
-        when(usuarioService.obtenerUsuarioPorId((long) idUsuario)).thenReturn(Optional.of(usuarioAntiguo));
-        doNothing().when(usuarioService).actualizarUsuario(usuarioActualizado);
-
-        // Ejecutamos el metodo del controlador
-        ResponseEntity<Usuario> usuarioResponseEntity = usuarioController.actualizarUsuario((long) idUsuario, usuarioActualizado);
-        Usuario usuarioActual = usuarioResponseEntity.getBody();
-
-        // Validamos el resultado
-        assertEquals(200, usuarioResponseEntity.getStatusCode().value());
-        assertNotNull(usuarioActual);
-        assertEquals(idUsuario, usuarioActual.getIdUsuario());
-        assertEquals(nombreActualizado, usuarioActual.getNombre());
-        assertEquals(edadActualizada, usuarioActual.getEdad());
+        assertEquals(200, resultado.getStatusCode().value());
+        assertTrue(resultado.getBody().isSuccess());
+        assertSame(actualizado, resultado.getBody().getResponseEntity().getBody());
     }
 
     @Test
     void actualizarUsuarioCuandoElUsuarioNoExiste() {
-        long idUsuario = 5;
-        String nombreActualizado = "Beatriz";
-        int edadActualizada = 25;
+        Usuario actualizado = nuevoUsuario("Beatriz", 25);
+        when(usuarioService.actualizarUsuario(5, actualizado))
+                .thenThrow(new ResourceNotFoundException("Usuario no encontrado con id 5"));
 
-        Usuario usuarioActualizado = new Usuario();
-        usuarioActualizado.setNombre(nombreActualizado);
-        usuarioActualizado.setEdad(edadActualizada);
+        ResponseEntity<ResponseWrapper<Usuario>> resultado =
+                usuarioController.actualizarUsuario(5, actualizado);
 
-        // Configuramos el comportamiento del mock
-        when(usuarioService.obtenerUsuarioPorId(idUsuario)).thenReturn(Optional.empty());
-
-        // Ejecutamos el metodo del controlador
-        ResponseEntity<Usuario> usuarioResponseEntity = usuarioController.actualizarUsuario(idUsuario, usuarioActualizado);
-        Usuario usuarioActual = usuarioResponseEntity.getBody();
-
-        // Validamos el resultado
-        assertEquals(404, usuarioResponseEntity.getStatusCode().value());
-        assertNull(usuarioActual);
-        verify(usuarioService, never()).actualizarUsuario(usuarioActualizado);
+        assertEquals(404, resultado.getStatusCode().value());
+        assertFalse(resultado.getBody().isSuccess());
+        assertNull(resultado.getBody().getResponseEntity().getBody());
     }
 
     @Test
     void eliminarUsuario() {
-        long idUsuario = 1;
+        doNothing().when(usuarioService).eliminarUsuario(1);
 
-        // Configuramos el comportamiento del mock
-        doNothing().when(usuarioService).eliminarUsuario(idUsuario);
+        ResponseEntity<ResponseWrapper<Void>> resultado = usuarioController.eliminarUsuario(1);
 
-        // Ejecutamos el metodo del controlador
-        ResponseEntity<Void> responseEntity = usuarioController.eliminarUsuario(idUsuario);
-
-        // Validamos el resultado
-        assertEquals(204, responseEntity.getStatusCode().value());
-        verify(usuarioService, atLeastOnce()).eliminarUsuario(idUsuario);
+        assertEquals(204, resultado.getStatusCode().value());
+        verify(usuarioService).eliminarUsuario(1);
     }
 
     @Test
-    void crearUsuarioCuandoSeaMenorA18() throws Exception {
-        Usuario usuario = new Usuario();
-        usuario.setIdUsuario(1);
-        usuario.setNombre("Nombre");
-        usuario.setEdad(10);
+    void crearUsuarioCuandoSeaMenorA18() {
+        Usuario usuario = nuevoUsuario("Nombre", 10);
+        doThrow(new IllegalArgumentException("No se permiten usuarios menores de 18 años"))
+                .when(usuarioService).crearUsuario(usuario);
 
-        // Configuramos el comportamiento del mock
-        doThrow(Exception.class).when(usuarioService).crearUsuario(usuario);
+        ResponseEntity<ResponseWrapper<Usuario>> resultado = usuarioController.crearUsuario(usuario);
 
-        // Ejecutamos el metodo del controlador
-        ResponseEntity<Usuario> responseEntity = usuarioController.crearUsuario(usuario);
-        Usuario usuarioActual = responseEntity.getBody();
+        assertEquals(400, resultado.getStatusCode().value());
+        assertFalse(resultado.getBody().isSuccess());
+    }
 
-        assertEquals(400, responseEntity.getStatusCode().value());
-        assertNull(usuarioActual);
+    @Test
+    void eliminarUsuarioCuandoNoExiste() {
+        doThrow(new ResourceNotFoundException("Usuario no encontrado con id 999"))
+                .when(usuarioService).eliminarUsuario(999);
+
+        ResponseEntity<ResponseWrapper<Void>> resultado = usuarioController.eliminarUsuario(999);
+
+        assertEquals(404, resultado.getStatusCode().value());
+        assertFalse(resultado.getBody().isSuccess());
+        verify(usuarioService).eliminarUsuario(999);
     }
 
     private List<Usuario> crearUsuarios(int elementos) {
-        return IntStream.range(1, elementos+1)
+        return IntStream.rangeClosed(1, elementos)
                 .mapToObj(i -> {
-                    Usuario usuario = new Usuario();
+                    Usuario usuario = nuevoUsuario("Nombre" + i, 18 + i);
                     usuario.setIdUsuario(i);
-                    usuario.setNombre("Nombre" + i);
-                    usuario.setEdad(15 + i);
                     return usuario;
                 }).collect(Collectors.toList());
-    }*/
+    }
+
+    private Usuario nuevoUsuario(String nombre, int edad) {
+        Usuario usuario = new Usuario();
+        usuario.setNombre(nombre);
+        usuario.setEdad(edad);
+        return usuario;
+    }
 }

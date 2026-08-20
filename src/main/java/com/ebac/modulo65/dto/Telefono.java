@@ -20,6 +20,6 @@ public class Telefono {
     private String numero;
     @ManyToOne
     @JoinColumn(name = "idUsuario")
-    @JsonBackReference  // Parte no administrada de la relación
+    @JsonBackReference 
     private Usuario usuario;
 }
